@@ -1,0 +1,41 @@
+{% extends "layouts/main.html" %}
+
+
+{% from "partials/macros.html" import completenessSummary, completenessTable, recordsTable, rawDetails, resultCode, noDataNotice %}
+
+
+{% set pageName = "Regions" %}
+
+
+{% block beforeContent %}
+
+<a href="/" class="govuk-back-link">Back to dashboard</a>
+
+{% endblock %}
+
+
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-full">
+
+    <span class="govuk-caption-l">getRegions</span>
+    <h1 class="govuk-heading-xl">Regions</h1>
+    <p class="govuk-body">The list of regions used to group local authorities.</p>
+
+    {{ resultCode(info) }}
+    {{ noDataNotice(data, info, "No regions were returned by the API.") }}
+
+    <h2 class="govuk-heading-l">Completeness</h2>
+    {{ completenessSummary(completeness) }}
+    {{ completenessTable(completeness) }}
+
+    <h2 class="govuk-heading-l">Records</h2>
+    {{ recordsTable(data, completeness.columns) }}
+
+    {{ rawDetails(result) }}
+
+  </div>
+</div>
+
+{% endblock %}

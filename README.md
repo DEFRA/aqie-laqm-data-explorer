@@ -1,10 +1,16 @@
-# aqie-laqm-data-explorer
+# Explore Local Air Quality Management (LAQM) data
 
-`Node.js` prototype template, using the [GOV.UK Prototype Kit](https://github.com/alphagov/govuk-prototype-kit) and
-the [GOV.UK Frontend](https://github.com/alphagov/govuk-frontend).
+A [GOV.UK Prototype Kit](https://github.com/alphagov/govuk-prototype-kit) tool, running on the Defra Core Delivery
+Platform (CDP), that demonstrates what local authority air quality data is available from the LAQM Portal API (UK-Air)
+and how complete that data is. It uses the [GOV.UK Frontend](https://github.com/alphagov/govuk-frontend) for its
+components and styles.
 
 > Basically the `GOV.UK Prototype Kit` and `GOV.UK Frontend` wrapped up and provided on the Core Delivery Platform
 
+- [What this prototype does](#what-this-prototype-does)
+- [LAQM API configuration](#laqm-api-configuration)
+- [Pages](#pages)
+- [Data source](#data-source)
 - [Requirements](#requirements)
   - [Node.js](#nodejs)
 - [GOV.UK Prototype Kit and GOV.UK Frontend](#govuk-prototype-kit-and-govuk-frontend)
@@ -26,6 +32,54 @@ the [GOV.UK Frontend](https://github.com/alphagov/govuk-frontend).
   - [Debug docker](#debug-docker)
 - [Licence](#licence)
   - [About the licence](#about-the-licence)
+
+## What this prototype does
+
+The prototype calls the **live** LAQM Portal API and, for each endpoint, shows the records returned and a
+field-by-field completeness assessment. It is a spike tool to validate what local authority air quality data is
+available before building local authority information pages. It is not production software.
+
+The LAQM Portal API endpoints are wrapped in [app/lib/laqm-api.js](./app/lib/laqm-api.js): local authorities, regions,
+single LA, diffusion tubes, automatic (ADES) monitoring and top 3 AQAP measures. Diffusion-tube and automatic data are
+auto-paginated. Completeness is calculated in [app/lib/completeness.js](./app/lib/completeness.js).
+
+## LAQM API configuration
+
+Configuration is read from environment variables (`.env` locally, CDP secrets/config when deployed). Secrets are never
+committed.
+
+| Variable              | Description                                                          |
+| --------------------- | ------------------------------------------------------------------- |
+| `LAQM_API_BASE_URL`   | API base URL (default `https://www.laqmportal.co.uk`)               |
+| `LAQM_API_PARTNER_ID` | Partner id sent as `X-API-PartnerId` (the docs quote `1031`)        |
+| `LAQM_API_KEY`        | Secret key sent as `X-API-Key` (set via CDP Secrets when deployed)  |
+| `LAQM_DEFAULT_YEAR`   | Default reporting year (`2025`)                                      |
+| `LAQM_API_TIMEOUT_MS` | Request timeout in milliseconds (default `15000`)                   |
+
+### Live mode behind a corporate proxy
+
+A TLS-inspecting proxy (e.g. Zscaler) can cause `fetch failed` /
+`UNABLE_TO_GET_ISSUER_CERT_LOCALLY`. Trust its root CA via the shell environment (not `.env`):
+
+```sh
+export NODE_EXTRA_CA_CERTS=/absolute/path/to/zscaler-root-ca.pem
+```
+
+This trusts the corporate CA — it is **not** the same as disabling certificate verification.
+
+## Pages
+
+- **Data availability assessment** (`/assessment`) — probes every endpoint at once and reports result codes, record
+  counts and completeness against the MVP requirements.
+- **Local authorities** (`/local-authorities`), **Regions** (`/regions`), **Single local authority**
+  (`/local-authority`), **Diffusion tube monitoring** (`/diffusion-tubes`), **Automatic monitoring**
+  (`/automatic-monitoring`) and **AQAP action plan measures** (`/aqap-measures`).
+
+## Data source
+
+Data comes from the LAQM Portal API (UK-Air). Per the API technical document, each dataset starts in a different
+reporting year (querying earlier returns `result_code 204`, no content): diffusion tube data from reporting year
+**2021**, and automatic (ADES) and top 3 AQAP measures from reporting year **2025**.
 
 ## Requirements
 

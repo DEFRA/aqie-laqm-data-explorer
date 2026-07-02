@@ -1,0 +1,4 @@
+# Normalise line endings: store text as LF in the repo and check out as LF,
+# so files edited over the \\wsl.localhost share from a Windows editor don't
+# introduce CRLF noise.
+* text=auto eol=lf

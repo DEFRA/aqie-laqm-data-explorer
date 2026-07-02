@@ -1,20 +1,126 @@
 {% extends "layouts/main.html" %}
 
+
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+
+
 {% set pageName="Home" %}
 
+
 {% block content %}
+
 
 <div class="govuk-grid-row">
   <div class="govuk-grid-column-two-thirds">
 
-    {% include "govuk-prototype-kit/includes/homepage-top.njk" %}
+    <span class="govuk-caption-xl">LAQM data explorer</span>
+    <h1 class="govuk-heading-xl">{{ serviceName }}</h1>
 
-    <h1 class="govuk-heading-xl">
-      {{ serviceName }}
-    </h1>
+    <p class="govuk-body-l">A spike tool to validate what local authority air quality data is
+      available from the Bureau&nbsp;Veritas / LAQM Portal API, and to assess how complete that
+      data is before building local authority information pages.</p>
 
-    {% include "govuk-prototype-kit/includes/homepage-bottom.njk" %}
+
+    {% if not apiConfigured %}
+    {{ govukNotificationBanner({
+        titleText: "Action needed",
+        html: '<p class="govuk-notification-banner__heading">No API key configured</p><p class="govuk-body">Add your real <code>LAQM_API_KEY</code> and <code>LAQM_API_PARTNER_ID</code> to the <code>.env</code> file and restart the app. Until then, live calls to the API will fail with an authentication error.</p>'
+      }) }}
+    {% endif %}
+
+
   </div>
 </div>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    <h2 class="govuk-heading-l">Start here</h2>
+    <ul class="govuk-list">
+      <li>
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-1">
+          <a class="govuk-link" href="/assessment">Data availability assessment</a>
+        </h3>
+        <p class="govuk-body">Probe every endpoint at once and see, against the MVP requirements,
+          what is returned, the result codes and how complete each dataset is.</p>
+      </li>
+    </ul>
+
+    <h2 class="govuk-heading-l">Explore individual endpoints</h2>
+    <ul class="govuk-list">
+      <li class="govuk-!-margin-bottom-4">
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-1">
+          <a class="govuk-link" href="/local-authorities">Local authorities</a></h3>
+        <p class="govuk-body">All active local authorities and their report website links.</p>
+      </li>
+      <li class="govuk-!-margin-bottom-4">
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-1"><a class="govuk-link" href="/regions">Regions</a></h3>
+        <p class="govuk-body">The list of regions used to group local authorities.</p>
+      </li>
+      <li class="govuk-!-margin-bottom-4">
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-1">
+          <a class="govuk-link" href="/local-authority">Single local authority</a></h3>
+        <p class="govuk-body">Look up one authority by ID and jump to its datasets.</p>
+      </li>
+      <li class="govuk-!-margin-bottom-4">
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-1">
+          <a class="govuk-link" href="/diffusion-tubes">Diffusion tube monitoring</a></h3>
+        <p class="govuk-body">NO&#8322; diffusion tube results supporting the compliance dataset.</p>
+      </li>
+      <li class="govuk-!-margin-bottom-4">
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-1">
+          <a class="govuk-link" href="/aqap-measures">AQAP action plan measures</a></h3>
+        <p class="govuk-body">Top 3 action plan measures from the annual status report (Table&nbsp;2.2).</p>
+      </li>
+      <li class="govuk-!-margin-bottom-4">
+        <h3 class="govuk-heading-m govuk-!-margin-bottom-1">
+          <a class="govuk-link" href="/automatic-monitoring">Automatic monitoring</a></h3>
+        <p class="govuk-body">Automatic monitoring results and NO&#8322;/PM&#8321;&#8320; exceedance flags.</p>
+      </li>
+    </ul>
+
+  </div>
+
+  <div class="govuk-grid-column-one-third">
+    <div class="govuk-!-margin-top-4">
+      <h2 class="govuk-heading-s">API connection</h2>
+      <dl class="govuk-summary-list govuk-summary-list--no-border govuk-!-font-size-16">
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">Base URL</dt>
+          <dd class="govuk-summary-list__value">{{ config.baseUrl }}</dd>
+        </div>
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">Partner ID</dt>
+          <dd class="govuk-summary-list__value">{{ config.partnerId or "Not set" }}</dd>
+        </div>
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">API key</dt>
+          <dd class="govuk-summary-list__value">
+
+            {% if config.keyConfigured %}
+
+            <strong class="govuk-tag govuk-tag--green">Configured</strong>
+
+            {% if config.keyHint %}
+            <br><span class="govuk-hint govuk-!-font-size-16">{{ config.keyHint }}</span>
+            {% endif %}
+
+            {% else %}
+
+            <strong class="govuk-tag govuk-tag--red">Not set</strong>
+
+            {% endif %}
+
+          </dd>
+        </div>
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">Default year</dt>
+          <dd class="govuk-summary-list__value">{{ defaultYear }}</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+</div>
+
 
 {% endblock %}

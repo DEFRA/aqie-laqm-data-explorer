@@ -4,3 +4,27 @@
 // 
 
 // Add extra styles here
+
+// Allow very wide data tables (some endpoints return 20+ columns) to scroll
+// horizontally instead of breaking the page layout.
+.laqm-table-scroll {
+  overflow-x: auto;
+  margin-bottom: 30px;
+}
+
+.laqm-table-scroll .govuk-table {
+  white-space: nowrap;
+}
+
+// Raw JSON panels.
+.laqm-pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-x: auto;
+  background-color: #f3f2f1;
+  padding: 15px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  max-height: 30em;
+  margin: 0;
+}

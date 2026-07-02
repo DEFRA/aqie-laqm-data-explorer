@@ -1,5 +1,6 @@
 {
-  "serviceName": "aqie-laqm-data-explorer",
+  "serviceName": "Explore Local Air Quality Management (LAQM) data",
+  "useServiceNavigation": true,
   "plugins": {
     "govuk-frontend": {
       "rebrand": true

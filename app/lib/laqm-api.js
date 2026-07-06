@@ -38,6 +38,19 @@ try {
   _undici = null
 }
 
+// Strip any embedded credentials (user:pass@) from a proxy URL so we never
+// write the proxy password to logs.
+function redactProxyUrl(url) {
+  try {
+    const u = new URL(url)
+    u.username = ''
+    u.password = ''
+    return u.toString()
+  } catch (e) {
+    return url.replace(/\/\/[^/@]+@/, '//')
+  }
+}
+
 let _dispatcher
 let _dispatcherResolved = false
 function proxyDispatcher() {
@@ -52,10 +65,12 @@ function proxyDispatcher() {
     ''
   if (proxyUrl && _undici) {
     _dispatcher = new _undici.ProxyAgent(proxyUrl)
-    console.log(`[laqm-api] routing outbound requests via proxy ${proxyUrl}`)
+    console.log(
+      `[laqm-api] routing outbound requests via proxy ${redactProxyUrl(proxyUrl)}`
+    )
   } else if (proxyUrl) {
     console.error(
-      `[laqm-api] a proxy is configured (${proxyUrl}) but the undici package is not installed`
+      `[laqm-api] a proxy is configured (${redactProxyUrl(proxyUrl)}) but the undici package is not installed`
     )
   }
   return _dispatcher

@@ -1,0 +1,108 @@
+{% extends "layouts/main.html" %}
+
+
+{% from "partials/macros.html" import completenessSummary, rawDetails %}
+
+{% from "govuk/components/input/macro.njk" import govukInput %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+
+
+{% set pageName = "Single local authority" %}
+
+
+{% block beforeContent %}
+
+<a href="/" class="govuk-back-link">Back to dashboard</a>
+
+{% endblock %}
+
+
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    <span class="govuk-caption-l">getSingleLAData</span>
+    <h1 class="govuk-heading-xl">Single local authority</h1>
+    <p class="govuk-body">Look up one authority by its LA ID, then jump straight to its datasets.</p>
+
+    <form method="get" action="/local-authority">
+      {{ govukInput({
+        label: { text: "Local authority ID" },
+        hint: { text: "For example, 164" },
+        id: "laId", name: "laId", value: laId,
+        classes: "govuk-input--width-5", inputmode: "numeric"
+      }) }}
+      {{ govukButton({ text: "Look up" }) }}
+    </form>
+
+  </div>
+</div>
+
+
+{% if record %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    <h2 class="govuk-heading-l">{{ (record['Local Authority Name'] | decodeEntities) or ("LA " + laId) }}</h2>
+
+    <dl class="govuk-summary-list">
+
+      {% for key in completeness.columns %}
+
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">{{ key | decodeEntities }}</dt>
+        <dd class="govuk-summary-list__value">
+
+          {%- if record[key] | isBlank -%}
+
+          <span class="govuk-tag govuk-tag--grey">Missing</span>
+
+          {%- else -%}
+          {{ record[key] | decodeEntities }}
+          {%- endif -%}
+
+        </dd>
+      </div>
+
+      {% endfor %}
+
+    </dl>
+
+    <h2 class="govuk-heading-l">This authority's datasets</h2>
+    <ul class="govuk-list">
+      <li>
+        <a class="govuk-link" href="/diffusion-tubes?laId={{ laId }}&year={{ year }}">Diffusion tube monitoring ({{ year }})</a>
+      </li>
+      <li>
+        <a class="govuk-link" href="/aqap-measures?laId={{ laId }}&year={{ year }}">AQAP action plan measures ({{ year }})</a>
+      </li>
+      <li>
+        <a class="govuk-link" href="/automatic-monitoring?laId={{ laId }}&year={{ year }}">Automatic monitoring ({{ year }})</a>
+      </li>
+    </ul>
+
+    <h2 class="govuk-heading-l">Completeness</h2>
+    {{ completenessSummary(completeness) }}
+
+    {{ rawDetails(result) }}
+
+  </div>
+</div>
+
+{% elif laId %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    {{ govukInsetText({ text: "No record was returned for LA ID " + laId + "." }) }}
+    {{ rawDetails(result) }}
+  </div>
+</div>
+
+{% endif %}
+
+{% endblock %}

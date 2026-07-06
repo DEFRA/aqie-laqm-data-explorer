@@ -1,0 +1,36 @@
+{% extends "layouts/main.html" %}
+
+{% from "partials/macros.html" import completenessSummary, completenessTable, recordsTable, rawDetails %}
+
+{% set pageName = "Local authorities" %}
+
+{% block beforeContent %}
+  <a href="/" class="govuk-back-link">Back to dashboard</a>
+{% endblock %}
+
+{% block content %}
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-full">
+
+    <span class="govuk-caption-l">getLocalAuthorities</span>
+    <h1 class="govuk-heading-xl">Local authorities</h1>
+    <p class="govuk-body">Every active local authority returned by the API, with its report website links.</p>
+
+    {% if info and info.result_code %}
+      <p class="govuk-body">API result code:
+        <strong class="govuk-tag {{ 'govuk-tag--green' if info.result_code == 200 else 'govuk-tag--red' }}">{{ info.result_code }}</strong>
+      </p>
+    {% endif %}
+
+    <h2 class="govuk-heading-l">Completeness</h2>
+    {{ completenessSummary(completeness) }}
+    {{ completenessTable(completeness) }}
+
+    <h2 class="govuk-heading-l">Records</h2>
+    {{ recordsTable(data, completeness.columns) }}
+
+    {{ rawDetails(result) }}
+
+  </div>
+</div>
+{% endblock %}

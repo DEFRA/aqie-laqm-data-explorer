@@ -1,0 +1,72 @@
+{% extends "layouts/main.html" %}
+
+
+{% from "partials/macros.html" import completenessSummary, completenessTable, recordsTable, rawDetails, aggregateNotice, noDataNotice %}
+
+{% from "govuk/components/input/macro.njk" import govukInput %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+
+{% set pageName = "Diffusion tube data" %}
+
+
+{% block beforeContent %}
+
+<a href="/" class="govuk-back-link">Back to dashboard</a>
+
+{% endblock %}
+
+
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-full">
+
+    <span class="govuk-caption-l">getSingleDTDataByYear</span>
+    <h1 class="govuk-heading-xl">Diffusion tube monitoring</h1>
+    <p class="govuk-body">NO&#8322; diffusion tube monitoring results for one local authority and reporting year.
+      This supports the compliance dataset (requirement iv).</p>
+
+    <form method="get" action="/diffusion-tubes">
+      <div class="govuk-grid-row">
+        <div class="govuk-grid-column-one-quarter">
+          {{ govukInput({ label: { text: "Reporting year" }, id: "year", name: "year", value: year, classes: "govuk-input--width-5", inputmode: "numeric" }) }}
+        </div>
+        <div class="govuk-grid-column-one-quarter">
+          {{ govukInput({ label: { text: "LA ID" }, id: "laId", name: "laId", value: laId, classes: "govuk-input--width-5", inputmode: "numeric" }) }}
+        </div>
+        <div class="govuk-grid-column-one-quarter">
+          {{ govukInput({ label: { text: "Per page" }, id: "perPage", name: "perPage", value: perPage, classes: "govuk-input--width-5", inputmode: "numeric" }) }}
+        </div>
+      </div>
+      {{ govukButton({ text: "Get data" }) }}
+    </form>
+
+  </div>
+</div>
+
+
+{% if result %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-full">
+
+    {{ noDataNotice(data, info, "No diffusion tube data was returned for LA " + laId + " in " + year + ". The dataset may not be published for this authority and year yet.") }}
+    {{ aggregateNotice(aggregate) }}
+
+    <h2 class="govuk-heading-l">Completeness</h2>
+    {{ completenessSummary(completeness) }}
+    {{ completenessTable(completeness) }}
+
+    <h2 class="govuk-heading-l">Records</h2>
+    {{ recordsTable(data, completeness.columns) }}
+
+    {{ rawDetails(result) }}
+
+  </div>
+</div>
+
+{% endif %}
+
+{% endblock %}

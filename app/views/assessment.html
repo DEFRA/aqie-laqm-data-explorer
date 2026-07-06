@@ -1,0 +1,180 @@
+{% extends "layouts/main.html" %}
+
+
+{% from "govuk/components/input/macro.njk" import govukInput %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+
+
+{% set pageName = "Data availability assessment" %}
+
+
+{% block beforeContent %}
+
+<a href="/" class="govuk-back-link">Back to dashboard</a>
+
+{% endblock %}
+
+
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <span class="govuk-caption-xl">Feasibility spike</span>
+    <h1 class="govuk-heading-xl">Data availability assessment</h1>
+    <p class="govuk-body-l">Every endpoint is called once for a sample authority and year, so you can see at a
+      glance what is available from the API and how complete it is.</p>
+
+
+    {% if not apiConfigured %}
+    {{ govukNotificationBanner({
+        titleText: "Action needed",
+        html: '<p class="govuk-notification-banner__heading">No API key configured</p><p class="govuk-body">Results below will show authentication errors until you add <code>LAQM_API_KEY</code> to <code>.env</code> and restart.</p>'
+      }) }}
+    {% endif %}
+
+
+    <form method="get" action="/assessment">
+      <div class="govuk-grid-row">
+        <div class="govuk-grid-column-one-half">
+          {{ govukInput({ label: { text: "Sample LA ID" }, id: "laId", name: "laId", value: laId, classes: "govuk-input--width-5", inputmode: "numeric" }) }}
+        </div>
+        <div class="govuk-grid-column-one-half">
+          {{ govukInput({ label: { text: "Reporting year" }, id: "year", name: "year", value: year, classes: "govuk-input--width-5", inputmode: "numeric" }) }}
+        </div>
+      </div>
+      {{ govukButton({ text: "Re-run assessment" }) }}
+    </form>
+  </div>
+</div>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-full">
+    <h2 class="govuk-heading-l">Endpoint results</h2>
+    <p class="govuk-body">Sampled with LA&nbsp;ID <strong>{{ laId }}</strong> and year <strong>{{ year }}</strong>.</p>
+
+    <div class="laqm-table-scroll">
+      <table class="govuk-table">
+        <thead class="govuk-table__head">
+          <tr class="govuk-table__row">
+            <th scope="col" class="govuk-table__header">Endpoint</th>
+            <th scope="col" class="govuk-table__header">Maps to MVP requirement</th>
+            <th scope="col" class="govuk-table__header">Status</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Records</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Fields</th>
+            <th scope="col" class="govuk-table__header">Completeness</th>
+            <th scope="col" class="govuk-table__header">Notes</th>
+          </tr>
+        </thead>
+        <tbody class="govuk-table__body">
+
+          {% for row in rows %}
+
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header">
+              <code>{{ row.endpoint }}</code><br><span class="govuk-hint govuk-!-font-size-16">{{ row.label }}</span>
+            </th>
+            <td class="govuk-table__cell">{{ row.maps | decodeEntities }}</td>
+            <td class="govuk-table__cell">
+
+              {%- if row.ok and row.recordCount > 0 -%}
+
+              <strong class="govuk-tag govuk-tag--green">OK</strong>
+
+              {%- elif row.ok -%}
+
+              <strong class="govuk-tag govuk-tag--yellow">No data</strong>
+
+              {%- else -%}
+
+              <strong class="govuk-tag govuk-tag--red">Error{% if row.httpStatus %} {{ row.httpStatus }}{% endif %}
+</strong>
+
+              {%- endif -%}
+
+            </td>
+            <td class="govuk-table__cell govuk-table__cell--numeric">
+              {{ row.recordCount if row.recordCount is defined else "&mdash;" | safe }}</td>
+            <td class="govuk-table__cell govuk-table__cell--numeric">
+              {{ row.fieldCount if row.fieldCount is defined else "" }}</td>
+            <td class="govuk-table__cell">
+
+              {%- if row.completeness is defined -%}
+
+              <strong class="govuk-tag {{ row.completeness | percentTag }}">{{ row.completeness }}%</strong>
+
+              {%- endif -%}
+
+            </td>
+            <td class="govuk-table__cell">
+
+              {%- if row.error -%}
+              {{ row.error }}
+              {%- elif row.resultCode -%}
+              result_code {{ row.resultCode }}{% if row.durationMs %} &middot; {{ row.durationMs }} ms{% endif %}
+              {%- endif -%}
+
+            </td>
+          </tr>
+
+          {% endfor %}
+
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <h2 class="govuk-heading-l">MVP data requirements</h2>
+    <p class="govuk-body">How the four data items in the prototype design map onto the API, based on the
+      technical document and the live results above.</p>
+
+    <h3 class="govuk-heading-m">i) Overall compliance
+      <strong class="govuk-tag govuk-tag--yellow">Derived</strong>
+    </h3>
+    <p class="govuk-body">There is no single "compliance" field. It must be derived from the exceedance flags
+      in <code>getADESDataByYear</code> (NO&#8322; annual/1-hour and PM&#8321;&#8320; annual/24-hour) together with the
+      diffusion tube results. Feasible, but needs an agreed compliance rule.</p>
+
+    <h3 class="govuk-heading-m">ii) Active AQMAs and smoke control zones
+      <strong class="govuk-tag govuk-tag--red">Gap</strong>
+    </h3>
+    <p class="govuk-body">No endpoint in this version of the API returns AQMA or SCZ boundaries or status.
+      This is a gap to raise with Bureau&nbsp;Veritas, or to source separately (for example from UK-Air / Defra
+      spatial data).</p>
+
+    <h3 class="govuk-heading-m">iii) Action plan
+      <strong class="govuk-tag govuk-tag--green">Available (partial)</strong>
+    </h3>
+    <p class="govuk-body">Available via <code>getTop3AQAPMeasuresByYear</code>, but limited to the
+      top&nbsp;3 measures from Table&nbsp;2.2. The full action plan would need confirmation of whether more than
+      three measures can be returned.</p>
+
+    <h3 class="govuk-heading-m">iv) Compliance dataset
+      <strong class="govuk-tag govuk-tag--green">Available</strong>
+    </h3>
+    <p class="govuk-body">Available via <code>getSingleDTDataByYear</code> (diffusion tubes) and
+      <code>getADESDataByYear</code> (automatic monitoring). Use the completeness tables to confirm which
+      fields are reliably populated.
+    </p>
+
+    <h2 class="govuk-heading-l">Data availability by year</h2>
+    <p class="govuk-body">Per the API technical document (v5.7), each dataset starts in a different
+      reporting year. Querying an earlier year returns <code>result_code 204</code> (no content),
+      which is why automatic and AQAP data is empty before 2025:</p>
+    <ul class="govuk-list govuk-list--bullet">
+      <li>Diffusion tube data &mdash; from reporting year <strong>2021</strong> (monitoring year 2020).</li>
+      <li>Automatic monitoring (ADES) &mdash; from reporting year <strong>2025</strong> (monitoring year 2024).</li>
+      <li>Top 3 AQAP measures &mdash; from reporting year <strong>2025</strong>, approved measures only.</li>
+    </ul>
+    <p class="govuk-body">From v5.7 the API returns full datasets including rows flagged
+      <code>Include in API = N</code>; the consumer is expected to filter these out.
+    </p>
+  </div>
+</div>
+
+{% endblock %}

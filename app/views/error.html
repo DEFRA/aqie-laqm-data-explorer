@@ -1,0 +1,110 @@
+{% extends "layouts/main.html" %}
+
+
+{% set pageName = "API problem" %}
+
+
+{% block beforeContent %}
+
+<a href="/" class="govuk-back-link">Back to dashboard</a>
+
+{% endblock %}
+
+
+{% block content %}
+
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+
+    <h1 class="govuk-heading-xl">There is a problem calling the API</h1>
+
+    <div class="govuk-error-summary" data-module="govuk-error-summary">
+      <div role="alert">
+        <h2 class="govuk-error-summary__title">{{ message }}</h2>
+        <div class="govuk-error-summary__body">
+
+          <p class="govuk-body">This is expected if the API key has not been set yet, or if the
+            parameters do not match any data.</p>
+
+        </div>
+      </div>
+    </div>
+
+
+    {% if tlsError %}
+
+    <h2 class="govuk-heading-m">This is a corporate proxy certificate problem</h2>
+    <p class="govuk-body">Node could not verify the HTTPS certificate
+      (<code>{{ code }}</code>). A TLS-inspecting proxy such as Zscaler is sitting
+      in front of the API, and its root certificate is trusted by Windows (so your
+      browser and Postman work) but is not in Node&rsquo;s certificate bundle.</p>
+    <p class="govuk-body">To fix this, trust the proxy CA (this is the proper fix, not a bypass):
+      export the corporate root CA to a <code>.pem</code> file and start the app with
+      <code>NODE_EXTRA_CA_CERTS=/path/to/zscaler-root-ca.pem</code>.</p>
+
+    {% endif %}
+
+
+    <dl class="govuk-summary-list">
+
+      {% if endpoint %}
+
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Endpoint</dt>
+        <dd class="govuk-summary-list__value">{{ endpoint }}</dd>
+      </div>
+
+      {% endif %}
+
+      {% if url %}
+
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Request URL</dt>
+        <dd class="govuk-summary-list__value">{{ url }}</dd>
+      </div>
+
+      {% endif %}
+
+      {% if apiHttpStatus %}
+
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">API HTTP status</dt>
+        <dd class="govuk-summary-list__value">{{ apiHttpStatus }}</dd>
+      </div>
+
+      {% endif %}
+
+      {% if detail %}
+
+      <div class="govuk-summary-list__row">
+        <dt class="govuk-summary-list__key">Detail</dt>
+        <dd class="govuk-summary-list__value">{{ detail }}</dd>
+      </div>
+
+      {% endif %}
+
+    </dl>
+
+
+    {% if raw %}
+
+    <details class="govuk-details">
+      <summary class="govuk-details__summary">
+        <span class="govuk-details__summary-text">View raw response</span>
+      </summary>
+      <div class="govuk-details__text">
+        <pre class="laqm-pre">{{ raw }}</pre>
+      </div>
+    </details>
+
+    {% endif %}
+
+
+    <p class="govuk-body govuk-!-margin-top-6">
+      <a href="/" class="govuk-link">Return to the dashboard</a>
+    </p>
+
+  </div>
+</div>
+
+{% endblock %}

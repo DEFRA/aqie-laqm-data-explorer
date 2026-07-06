@@ -1,0 +1,220 @@
+{#
+  Shared macros for the LAQM data explorer.
+  Import with:  {% from "partials/macros.html" import completenessSummary, completenessTable, recordsTable, rawDetails %}
+#}
+
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+
+{# API result code as a colour-coded tag (2xx green/grey, 3xx blue, else red). #}
+{% macro resultCode(info) %}
+
+{% if info and info.result_code %}
+
+<p class="govuk-body">API result code:
+  <strong class="govuk-tag {{ info.result_code | resultCodeTag }}">{{ info.result_code }}{% if info.result_code | resultCodeLabel %} &middot; {{ info.result_code | resultCodeLabel }}{% endif %}
+</strong>
+</p>
+
+{% endif %}
+
+{% endmacro %}
+
+{# Friendly "no data" banner for a successful call that returned no records
+   (for example HTTP 204), instead of treating an empty dataset as an error. #}
+{% macro noDataNotice(data, info, message) %}
+
+{% if data.length == 0 and (not info or not info.result_code or (info.result_code | isSuccessCode)) %}
+{{ govukNotificationBanner({
+    titleText: "No data",
+    text: message or "This request returned no records. The dataset may not be published for these parameters yet."
+  }) }}
+{% endif %}
+
+{% endmacro %}
+
+{# Summary of an auto-paginated dataset (how many pages were combined). #}
+{% macro aggregateNotice(aggregate) %}
+
+{% if aggregate and aggregate.totalPages > 1 %}
+
+<p class="govuk-body">Showing all {{ aggregate.rowsLoaded }} record(s), combined from {{ aggregate.pagesLoaded }}
+  page(s).</p>
+
+{% endif %}
+
+{% endmacro %}
+
+{# Headline completeness figures as a summary list. #}
+{% macro completenessSummary(c) %}
+
+<dl class="govuk-summary-list govuk-!-margin-bottom-6">
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Records returned</dt>
+    <dd class="govuk-summary-list__value">{{ c.totalRecords }}</dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Fields per record</dt>
+    <dd class="govuk-summary-list__value">{{ c.fieldCount }}</dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Average field completeness</dt>
+    <dd class="govuk-summary-list__value">
+      <strong class="govuk-tag {{ c.overallPercent | percentTag }}">{{ c.overallPercent }}%</strong>
+    </dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Fields fully populated</dt>
+    <dd class="govuk-summary-list__value">{{ c.fullyComplete }} of {{ c.fieldCount }}</dd>
+  </div>
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Fields always empty</dt>
+    <dd class="govuk-summary-list__value">{{ c.empty }}</dd>
+  </div>
+
+  {% if c.duplicateColumns and c.duplicateColumns.length %}
+
+  <div class="govuk-summary-list__row">
+    <dt class="govuk-summary-list__key">Duplicate field names</dt>
+    <dd class="govuk-summary-list__value">
+      <strong class="govuk-tag govuk-tag--orange">{{ c.duplicateColumns.length }}</strong>
+      <span class="govuk-hint govuk-!-margin-0">e.g. &ldquo;{{ c.duplicateColumns[0][0] | decodeEntities }}&rdquo; appears more than once</span>
+    </dd>
+  </div>
+
+  {% endif %}
+
+</dl>
+
+{% endmacro %}
+
+{# Per-field completeness table. #}
+{% macro completenessTable(c) %}
+
+{% if c.fieldCount == 0 %}
+{{ govukInsetText({ text: "No fields to analyse because no records were returned." }) }}
+{% else %}
+
+<table class="govuk-table">
+  <caption class="govuk-table__caption govuk-table__caption--m">Field completeness across {{ c.totalRecords }} record(s)
+  </caption>
+  <thead class="govuk-table__head">
+    <tr class="govuk-table__row">
+      <th scope="col" class="govuk-table__header">Field</th>
+      <th scope="col" class="govuk-table__header govuk-table__header--numeric">Populated</th>
+      <th scope="col" class="govuk-table__header govuk-table__header--numeric">Missing</th>
+      <th scope="col" class="govuk-table__header">Completeness</th>
+      <th scope="col" class="govuk-table__header">Example value</th>
+    </tr>
+  </thead>
+  <tbody class="govuk-table__body">
+
+    {% for row in c.rows %}
+
+    <tr class="govuk-table__row">
+      <th scope="row" class="govuk-table__header">{{ row.name | decodeEntities }}</th>
+      <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.present }} / {{ row.total }}</td>
+      <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.missing }}</td>
+      <td class="govuk-table__cell"><strong class="govuk-tag {{ row.percent | percentTag }}">{{ row.percent }}%</strong>
+      </td>
+      <td class="govuk-table__cell">
+
+        {%- if row.sample | isBlank -%}
+        <span class="govuk-hint govuk-!-margin-0">&mdash;</span>
+        {%- else -%}{{ row.sample | decodeEntities | truncateValue }}{%- endif -%}
+
+      </td>
+    </tr>
+
+    {% endfor %}
+
+  </tbody>
+</table>
+
+{% endif %}
+
+{% endmacro %}
+
+{# Raw records as a (horizontally scrollable) table. `columns` is the union of
+   field names; falls back to the keys of the first record. #}
+{% macro recordsTable(data, columns) %}
+
+{% if data.length == 0 %}
+{{ govukInsetText({ text: "No records were returned for these parameters." }) }}
+{% else %}
+
+{% set cols = columns if columns else (data[0] | keys) %}
+
+<div class="laqm-table-scroll">
+  <table class="govuk-table">
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">#</th>
+
+        {% for key in cols %}
+
+        <th scope="col" class="govuk-table__header">{{ key | decodeEntities }}</th>
+
+        {% endfor %}
+
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+
+      {% for record in data %}
+
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell">{{ loop.index }}</td>
+
+        {% for key in cols %}
+
+        {% set value = record[key] %}
+
+        <td class="govuk-table__cell">
+
+          {%- if value | isBlank -%}
+
+          <span class="govuk-tag govuk-tag--grey">Missing</span>
+
+          {%- elif value | complianceTag -%}
+
+          <strong class="govuk-tag {{ value | complianceTag }}">{{ value | decodeEntities }}</strong>
+
+          {%- else -%}
+          {{ value | decodeEntities }}
+          {%- endif -%}
+
+        </td>
+
+        {% endfor %}
+
+      </tr>
+
+      {% endfor %}
+
+    </tbody>
+  </table>
+</div>
+
+{% endif %}
+
+{% endmacro %}
+
+{# Collapsible panel showing the request and the raw JSON response. #}
+{% macro rawDetails(result) %}
+
+<details class="govuk-details">
+  <summary class="govuk-details__summary">
+    <span class="govuk-details__summary-text">View raw API response and request</span>
+  </summary>
+  <div class="govuk-details__text">
+    <p class="govuk-body govuk-!-margin-bottom-1"><strong>Request URL:</strong> {{ result.url }}</p>
+    <p class="govuk-body"><strong>HTTP status:</strong> {{ result.httpStatus }}
+      {%- if result.durationMs is defined %} &middot; <strong>Time:</strong> {{ result.durationMs }} ms{% endif %}
+    </p>
+    <pre class="laqm-pre">{{ result.body | prettyJson }}</pre>
+  </div>
+</details>
+
+{% endmacro %}

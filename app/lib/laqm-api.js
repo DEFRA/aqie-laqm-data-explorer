@@ -13,15 +13,62 @@
 //
 
 // The Prototype Kit loads `.env` for us; this is a harmless fallback.
-try { require('dotenv').config() } catch (e) { /* dotenv is optional here */ }
+try {
+  require('dotenv').config()
+} catch (e) {
+  /* dotenv is optional here */
+}
 
 const DEFAULT_BASE_URL = 'https://www.laqmportal.co.uk'
+
+// On hosting platforms such as CDP, all outbound internet traffic must go via a
+// forward (egress) proxy. Node's global `fetch` (undici) does NOT read the
+// HTTP(S)_PROXY environment variables, so without an explicit dispatcher the
+// request tries to connect directly and is dropped — surfacing as ETIMEDOUT.
+//
+// We deliberately use undici's OWN `fetch` together with its `ProxyAgent`: mixing
+// Node's built-in fetch (bundled undici) with a ProxyAgent from a separately
+// installed undici build throws `UND_ERR_INVALID_ARG` because their internal
+// dispatcher interfaces differ between versions.
+let _undici
+try {
+  _undici = require('undici')
+} catch (e) {
+  /* undici is optional; only needed for egress-proxy support */
+  _undici = null
+}
+
+let _dispatcher
+let _dispatcherResolved = false
+function proxyDispatcher() {
+  if (_dispatcherResolved) return _dispatcher
+  _dispatcherResolved = true
+  const proxyUrl =
+    process.env.CDP_HTTPS_PROXY ||
+    process.env.HTTPS_PROXY ||
+    process.env.https_proxy ||
+    process.env.HTTP_PROXY ||
+    process.env.http_proxy ||
+    ''
+  if (proxyUrl && _undici) {
+    _dispatcher = new _undici.ProxyAgent(proxyUrl)
+    console.log(`[laqm-api] routing outbound requests via proxy ${proxyUrl}`)
+  } else if (proxyUrl) {
+    console.error(
+      `[laqm-api] a proxy is configured (${proxyUrl}) but the undici package is not installed`
+    )
+  }
+  return _dispatcher
+}
 
 // Read configuration lazily so changes to `.env` only need a server restart,
 // not a specific module load order.
 function cfg() {
   return {
-    baseUrl: (process.env.LAQM_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, ''),
+    baseUrl: (process.env.LAQM_API_BASE_URL || DEFAULT_BASE_URL).replace(
+      /\/+$/,
+      ''
+    ),
     apiKey: process.env.LAQM_API_KEY || '',
     partnerId: process.env.LAQM_API_PARTNER_ID || ''
   }
@@ -70,15 +117,21 @@ async function request(path) {
   const timeoutMs = parseInt(process.env.LAQM_API_TIMEOUT_MS, 10) || 15000
   const startedAt = Date.now()
 
-  if (typeof fetch !== 'function') {
-    const err = new Error('global fetch is not available — Node.js 18 or newer is required')
-    err.userMessage = 'This tool needs Node.js 18 or newer (for built-in fetch).'
+  // Prefer undici's own fetch so it stays compatible with the ProxyAgent above;
+  // fall back to Node's global fetch when undici is unavailable and no proxy is used.
+  const doFetch = _undici?.fetch || (typeof fetch === 'function' ? fetch : null)
+  if (typeof doFetch !== 'function') {
+    const err = new Error(
+      'fetch is not available — Node.js 18 or newer is required'
+    )
+    err.userMessage =
+      'This tool needs Node.js 18 or newer (for built-in fetch).'
     throw err
   }
 
   let response
   try {
-    response = await fetch(url, {
+    const fetchOptions = {
       method: 'GET',
       headers: {
         'X-API-Key': apiKey,
@@ -89,15 +142,22 @@ async function request(path) {
         'User-Agent': 'aqie-laqm-data-explorer/1.0'
       },
       signal: AbortSignal.timeout(timeoutMs)
-    })
+    }
+    // Route via the platform egress proxy (e.g. CDP) when one is configured.
+    const dispatcher = proxyDispatcher()
+    if (dispatcher) fetchOptions.dispatcher = dispatcher
+    response = await doFetch(url, fetchOptions)
   } catch (cause) {
-    const timedOut = cause && (cause.name === 'TimeoutError' || cause.name === 'AbortError')
+    const timedOut =
+      cause && (cause.name === 'TimeoutError' || cause.name === 'AbortError')
     // Node's fetch wraps the real failure one level down in `cause.cause`
     // (e.g. a TLS or DNS error with a `.code`), so surface that explicitly.
     const root = cause?.cause || cause || {}
     const rootCode = root.code ? `${root.code}: ` : ''
     const rootMessage = root.message || cause?.message || 'unknown error'
-    const err = new Error(`Network error calling ${url}: ${rootCode}${rootMessage}`)
+    const err = new Error(
+      `Network error calling ${url}: ${rootCode}${rootMessage}`
+    )
     err.userMessage = timedOut
       ? `The LAQM API did not respond within ${Math.round(timeoutMs / 1000)} seconds. It may be slow or unreachable.`
       : `Could not connect to the LAQM API (${rootCode}${rootMessage}). Check LAQM_API_BASE_URL in your .env file and your network connection.`
@@ -122,10 +182,13 @@ async function request(path) {
   try {
     body = JSON.parse(text)
   } catch (e) {
-    const err = new Error(`Non-JSON response from ${url} (HTTP ${response.status})`)
-    err.userMessage = (response.status === 401 || response.status === 403)
-      ? 'The API rejected the request (authentication failed). Check LAQM_API_KEY and LAQM_API_PARTNER_ID in your .env file.'
-      : `The API returned a non-JSON response (HTTP ${response.status}). Check the endpoint and your credentials.`
+    const err = new Error(
+      `Non-JSON response from ${url} (HTTP ${response.status})`
+    )
+    err.userMessage =
+      response.status === 401 || response.status === 403
+        ? 'The API rejected the request (authentication failed). Check LAQM_API_KEY and LAQM_API_PARTNER_ID in your .env file.'
+        : `The API returned a non-JSON response (HTTP ${response.status}). Check the endpoint and your credentials.`
     err.endpoint = path
     err.url = url
     err.httpStatus = response.status
@@ -133,7 +196,14 @@ async function request(path) {
     throw err
   }
 
-  return { url, endpoint: path, httpStatus: response.status, ok: response.ok, durationMs, body }
+  return {
+    url,
+    endpoint: path,
+    httpStatus: response.status,
+    ok: response.ok,
+    durationMs,
+    body
+  }
 }
 
 // --- Endpoint wrappers -------------------------------------------------------
@@ -192,7 +262,10 @@ function pageData(result) {
 // into a single response. `fetchPage(n)` returns a request() result for page n.
 async function aggregatePages(fetchPage) {
   const first = await fetchPage(1)
-  const pag = (first.body?.pagination && !Array.isArray(first.body.pagination)) ? first.body.pagination : null
+  const pag =
+    first.body?.pagination && !Array.isArray(first.body.pagination)
+      ? first.body.pagination
+      : null
   const totalPages = Math.max(1, Number.parseInt(pag?.totalPages, 10) || 1)
   const totalRowsRaw = Number.parseInt(pag?.totalRows, 10)
 
@@ -220,7 +293,9 @@ async function aggregatePages(fetchPage) {
 
 // Diffusion-tube data for an LA/year with every page concatenated.
 function getAllDiffusionTubeData(year, laId, perPage = 30) {
-  return aggregatePages((page) => getDiffusionTubeData(year, laId, page, perPage))
+  return aggregatePages((page) =>
+    getDiffusionTubeData(year, laId, page, perPage)
+  )
 }
 
 // Automatic-monitoring data for an LA/year with every page concatenated.

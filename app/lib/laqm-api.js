@@ -64,14 +64,18 @@ function proxyDispatcher() {
     process.env.http_proxy ||
     ''
   if (proxyUrl && _undici) {
-    // The CDP proxy is reached over TLS (an https:// proxy URL). During that
-    // TLS handshake ALPN can negotiate HTTP/2, which breaks the CONNECT tunnel
-    // and surfaces as `ERR_HTTP2_ERROR: Protocol error`. Force HTTP/1.1 on both
-    // the proxy connection and the tunnelled origin connection to avoid it.
+    // The CDP proxy is reached over TLS (an https:// proxy URL). By default
+    // undici offers HTTP/2 in the TLS ALPN, and negotiating h2 on the proxy
+    // connection breaks the CONNECT tunnel with `ERR_HTTP2_ERROR: Protocol
+    // error`. Setting ALPNProtocols alone does not help because undici's
+    // connector overrides it from `allowH2` (which defaults to true), so we
+    // disable HTTP/2 explicitly on the proxy leg (proxyTls), the tunnelled
+    // origin leg (requestTls) and the agent itself.
     _dispatcher = new _undici.ProxyAgent({
       uri: proxyUrl,
-      proxyTls: { ALPNProtocols: ['http/1.1'] },
-      requestTls: { ALPNProtocols: ['http/1.1'] }
+      allowH2: false,
+      proxyTls: { allowH2: false },
+      requestTls: { allowH2: false }
     })
     console.log(
       `[laqm-api] routing outbound requests via proxy ${redactProxyUrl(proxyUrl)}`
